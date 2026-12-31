@@ -35,10 +35,10 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
         $psrlOpts.ViModeChangeHandler = {
             if ($args[0] -eq 'Command') {
                 # Steady block cursor in Vi Normal mode
-                [Console]::Write("$([char]27)[2 q")
+                Write-Host -NoNewLine "$([char]27)[2 q"
             } else {
                 # Blinking vertical bar cursor in Vi Insert mode
-                [Console]::Write("$([char]27)[5 q")
+                Write-Host -NoNewLine "$([char]27)[5 q"
             }
         }
     }
@@ -47,7 +47,7 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
 
     if ($useVtCursor) {
         # Start prompt with blinking vertical bar cursor (Insert mode)
-        [Console]::Write("$([char]27)[5 q")
+        Write-Host -NoNewLine "$([char]27)[5 q"
     }
 
     # Interactive Tab completion menu (like zsh / JetBrains terminal)
