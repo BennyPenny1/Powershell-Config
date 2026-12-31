@@ -69,7 +69,7 @@ Same core Vi editing, `MenuComplete`, history search, `Ctrl+L`, `fzf` (`Ctrl+T` 
 ### Windows Terminal (`windows-terminal.json`)
 `install.ps1` safely **merges** only the portable settings into the machine's existing Windows Terminal `settings.json` (creating a `settings.json.bak.<timestamp>` backup first), leaving all machine-specific profiles, other color schemes, and unrelated keybindings intact:
 - **`GitHub Dark Default`** color theme (`#000000` background, `#e6edf3` foreground)
-- `profiles.defaults`: `colorScheme = "GitHub Dark Default"`, `bellStyle = "none"`, and `font.face = "JetBrainsMono NF"` (preserving any existing `font.size` or other font properties)
+- `profiles.defaults`: `colorScheme = "GitHub Dark Default"`, `bellStyle = "none"`, and `font.face = "JetBrainsMonoNL NF"` (`NL` = no ligatures; preserves any existing `font.size` or other font properties)
 - Sets **PowerShell 7** (`pwsh.exe`) as the default profile and `startingDirectory = "%USERPROFILE%"` on existing PowerShell profiles
 - Portable top-level preferences (`theme = "dark"`, `copyOnSelect = false`, `copyFormatting = "none"`)
 - Five tab/clipboard/pane keybindings (see below)
@@ -77,7 +77,7 @@ Same core Vi editing, `MenuComplete`, history search, `Ctrl+L`, `fzf` (`Ctrl+T` 
 Pass `-SkipTerminal` to skip this merge. If `settings.json` contains non-strict JSON (such as comments), `install.ps1` warns and skips modifying it.
 
 ### CLI Tools & Modules (installed by `install.ps1`)
-- **via `winget`**: `Microsoft.PowerShell` (`pwsh`), `junegunn.fzf` (`fzf`), `sharkdp.fd` (`fd`), `BurntSushi.ripgrep.MSVC` (`rg`), `DEVCOM.JetBrainsMonoNerdFont` (`JetBrainsMono NF` font for terminal & Neovim/LazyVim Nerd Font icons)
+- **via `winget`**: `Microsoft.PowerShell` (`pwsh`), `junegunn.fzf` (`fzf`), `sharkdp.fd` (`fd`), `BurntSushi.ripgrep.MSVC` (`rg`), `DEVCOM.JetBrainsMonoNerdFont` (`JetBrainsMonoNL NF` no-ligatures font for terminal & Neovim/LazyVim Nerd Font icons)
 - **ExecutionPolicy**: sets `CurrentUser` to `RemoteSigned` only if currently `Undefined` or `Restricted`
 - **PowerShell 7 modules** (`CurrentUser`): `PSReadLine`, `PSFzf`, `CompletionPredictor`
 - **Windows PowerShell 5.1 modules** (`CurrentUser`): `PSReadLine`, `PSFzf`

@@ -353,7 +353,7 @@ if (-not $SkipPackages) {
         Install-WingetPackage -CommandName $pkg.Command -PackageId $pkg.Id
     }
 
-    Install-WingetFont -DisplayName 'JetBrainsMono NF' -FilePattern 'JetBrainsMono*NerdFont*.ttf' -PackageId 'DEVCOM.JetBrainsMonoNerdFont'
+    Install-WingetFont -DisplayName 'JetBrainsMonoNL NF' -FilePattern 'JetBrainsMono*NerdFont*.ttf' -PackageId 'DEVCOM.JetBrainsMonoNerdFont'
 
     Ensure-CurrentUserExecutionPolicy
 
