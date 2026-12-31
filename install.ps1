@@ -112,14 +112,20 @@ function Install-ModulesForShell {
     }
 
     $moduleList = ($Modules | ForEach-Object { "'$_'" }) -join ', '
+    $extraFlags = if ($ShellExe -eq 'powershell') { ' -SkipPublisherCheck' } else { '' }
     $script = @"
 `$ErrorActionPreference = 'Stop'
 foreach (`$name in @($moduleList)) {
-    if (Get-Module -ListAvailable -Name `$name) {
-        Write-Host "[ok] $ShellExe module `$name is already installed" -ForegroundColor DarkGray
+    `$installed = Get-Module -ListAvailable -Name `$name | Sort-Object Version -Descending | Select-Object -First 1
+    if (`$name -eq 'PSReadLine' -and (`$null -eq `$installed -or `$installed.Version -lt [version]'2.2.0')) {
+        `$verText = if (`$installed) { `$installed.Version } else { 'none' }
+        Write-Host "[upgrade] $ShellExe module PSReadLine (`$verText -> latest >= 2.2.0)..." -ForegroundColor Cyan
+        Install-Module -Name PSReadLine -Scope CurrentUser -Force -AllowClobber$extraFlags
+    } elseif (`$installed) {
+        Write-Host "[ok] $ShellExe module `$name is already installed (`$(`$installed.Version))" -ForegroundColor DarkGray
     } else {
         Write-Host "[install] $ShellExe module `$name..." -ForegroundColor Cyan
-        Install-Module -Name `$name -Scope CurrentUser -Force -AllowClobber
+        Install-Module -Name `$name -Scope CurrentUser -Force -AllowClobber$extraFlags
     }
 }
 "@
