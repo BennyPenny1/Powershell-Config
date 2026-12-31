@@ -48,6 +48,46 @@ function Install-WingetPackage {
     }
 }
 
+function Install-WingetFont {
+    param(
+        [Parameter(Mandatory)][string]$DisplayName,
+        [Parameter(Mandatory)][string]$FilePattern,
+        [Parameter(Mandatory)][string]$PackageId
+    )
+
+    $fontDirs = @(
+        (Join-Path $env:WINDIR 'Fonts'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts')
+    )
+    $found = $false
+    foreach ($dir in $fontDirs) {
+        if (Test-Path -LiteralPath $dir) {
+            if (Get-ChildItem -LiteralPath $dir -Filter $FilePattern -ErrorAction SilentlyContinue | Select-Object -First 1) {
+                $found = $true
+                break
+            }
+        }
+    }
+
+    if ($found) {
+        Write-Host "[ok] $DisplayName is already installed ($PackageId)" -ForegroundColor DarkGray
+        return
+    }
+
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Write-Warning "winget not found; skipping $PackageId. Install it manually if needed."
+        return
+    }
+
+    if ($PSCmdlet.ShouldProcess($PackageId, "Install font via winget")) {
+        Write-Host "[install] $PackageId..." -ForegroundColor Cyan
+        winget install --id $PackageId --exact --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "winget exited with code $LASTEXITCODE while installing $PackageId."
+        }
+    }
+}
+
 function Ensure-CurrentUserExecutionPolicy {
     $current = Get-ExecutionPolicy -Scope CurrentUser
     if ($current -in @('Undefined', 'Restricted')) {
@@ -227,7 +267,21 @@ function Merge-WindowsTerminalSettings {
     }
 
     foreach ($p in $overlay.profileDefaults.PSObject.Properties) {
-        Set-JsonProperty -Object $target.profiles.defaults -Name $p.Name -Value $p.Value
+        if ($p.Value -is [pscustomobject]) {
+            $existingNested = $null
+            if ($target.profiles.defaults.PSObject.Properties[$p.Name]) {
+                $existingNested = $target.profiles.defaults.$($p.Name)
+            }
+            if ($null -eq $existingNested -or $existingNested -isnot [pscustomobject]) {
+                $existingNested = [PSCustomObject]@{}
+                Set-JsonProperty -Object $target.profiles.defaults -Name $p.Name -Value $existingNested
+            }
+            foreach ($sub in $p.Value.PSObject.Properties) {
+                Set-JsonProperty -Object $existingNested -Name $sub.Name -Value $sub.Value
+            }
+        } else {
+            Set-JsonProperty -Object $target.profiles.defaults -Name $p.Name -Value $p.Value
+        }
     }
 
     # Set startingDirectory on existing PowerShell profiles without touching other profiles
@@ -298,6 +352,8 @@ if (-not $SkipPackages) {
     foreach ($pkg in $packages) {
         Install-WingetPackage -CommandName $pkg.Command -PackageId $pkg.Id
     }
+
+    Install-WingetFont -DisplayName 'JetBrainsMono NF' -FilePattern 'JetBrainsMono*NerdFont*.ttf' -PackageId 'DEVCOM.JetBrainsMonoNerdFont'
 
     Ensure-CurrentUserExecutionPolicy
 

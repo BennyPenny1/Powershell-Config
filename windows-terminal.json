@@ -5,7 +5,10 @@
     "copyFormatting": "none",
     "profileDefaults": {
         "bellStyle": "none",
-        "colorScheme": "GitHub Dark Default"
+        "colorScheme": "GitHub Dark Default",
+        "font": {
+            "face": "JetBrainsMono NF"
+        }
     },
     "powershellProfileGuids": [
         "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
