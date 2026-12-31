@@ -112,9 +112,21 @@ function Install-ModulesForShell {
     }
 
     $moduleList = ($Modules | ForEach-Object { "'$_'" }) -join ', '
-    $extraFlags = if ($ShellExe -eq 'powershell') { ' -SkipPublisherCheck' } else { '' }
+    $extraFlags = if ($ShellExe -eq 'powershell') { ' -SkipPublisherCheck -Confirm:$false' } else { ' -Confirm:$false' }
+    $ps5Bootstrap = if ($ShellExe -eq 'powershell') {
+        @"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+if (-not (Get-PackageProvider -Name NuGet -ListAvailable -ErrorAction SilentlyContinue | Where-Object { `$_.Version -ge [version]'2.8.5.201' })) {
+    Write-Host "[install] Bootstrapping NuGet package provider for Windows PowerShell 5.1..." -ForegroundColor Cyan
+    Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force -Confirm:`$false | Out-Null
+}
+"@
+    } else {
+        ''
+    }
     $script = @"
 `$ErrorActionPreference = 'Stop'
+$ps5Bootstrap
 foreach (`$name in @($moduleList)) {
     `$installed = Get-Module -ListAvailable -Name `$name | Sort-Object Version -Descending | Select-Object -First 1
     if (`$name -eq 'PSReadLine' -and (`$null -eq `$installed -or `$installed.Version -lt [version]'2.2.0')) {
