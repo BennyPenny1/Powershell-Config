@@ -1,0 +1,60 @@
+{
+    "defaultProfile": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
+    "theme": "dark",
+    "copyOnSelect": false,
+    "copyFormatting": "none",
+    "profileDefaults": {
+        "bellStyle": "none",
+        "colorScheme": "GitHub Dark Default"
+    },
+    "powershellProfileGuids": [
+        "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
+        "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}"
+    ],
+    "startingDirectory": "%USERPROFILE%",
+    "keybindings": [
+        {
+            "id": "Terminal.CopyToClipboard",
+            "keys": "ctrl+shift+c"
+        },
+        {
+            "id": "Terminal.PasteFromClipboard",
+            "keys": "ctrl+shift+v"
+        },
+        {
+            "id": "Terminal.OpenNewTab",
+            "keys": "ctrl+shift+t"
+        },
+        {
+            "id": "Terminal.ClosePane",
+            "keys": "ctrl+shift+w"
+        },
+        {
+            "id": "Terminal.DuplicatePaneAuto",
+            "keys": "alt+shift+d"
+        }
+    ],
+    "scheme": {
+        "background": "#000000",
+        "black": "#484f58",
+        "blue": "#58a6ff",
+        "brightBlack": "#6e7681",
+        "brightBlue": "#79c0ff",
+        "brightCyan": "#56d4dd",
+        "brightGreen": "#56d364",
+        "brightPurple": "#d2a8ff",
+        "brightRed": "#ffa198",
+        "brightWhite": "#ffffff",
+        "brightYellow": "#e3b341",
+        "cursorColor": "#e6edf3",
+        "cyan": "#39c5cf",
+        "foreground": "#e6edf3",
+        "green": "#3fb950",
+        "name": "GitHub Dark Default",
+        "purple": "#bc8cff",
+        "red": "#ff7b72",
+        "selectionBackground": "#264f78",
+        "white": "#b1bac4",
+        "yellow": "#d29922"
+    }
+}

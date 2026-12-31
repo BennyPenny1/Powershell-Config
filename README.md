@@ -10,7 +10,8 @@ Everything here is minimally invasive, lives in your user profile directory (no 
 | --- | --- |
 | `Microsoft.PowerShell_profile.ps1` | `$HOME\Documents\PowerShell\Microsoft.PowerShell_profile.ps1` |
 | `WindowsPowerShell_profile.ps1` | `$HOME\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` |
-| `install.ps1` | Bootstrap script (packages, modules, and profile deployment) |
+| `windows-terminal.json` | Merged into `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json` (or Preview) |
+| `install.ps1` | Bootstrap script (packages, modules, profile deployment, and Windows Terminal merge) |
 | `uninstall.ps1` | Removes installed PowerShell profile scripts |
 
 ## Quick Start (New Machine)
@@ -28,7 +29,8 @@ Restart PowerShell afterward (or run `. $PROFILE` in an open session).
 | Flag | What it does |
 | --- | --- |
 | `-WhatIf` | Preview every action without modifying anything on disk |
-| `-SkipPackages` | Deploy profile scripts only (skip `winget`, execution policy, and `Install-Module`) |
+| `-SkipPackages` | Deploy configs only (skip `winget`, execution policy, and `Install-Module`) |
+| `-SkipTerminal` | Skip merging `windows-terminal.json` into Windows Terminal `settings.json` |
 | `-Symlink` | Symlink profile scripts directly into the repo instead of copying (requires Developer Mode or elevated prompt) |
 
 Examples:
@@ -37,8 +39,11 @@ Examples:
 # Dry run first
 .\install.ps1 -WhatIf
 
-# Only copy profiles on a machine that already has tools installed
+# Only copy profiles and merge terminal settings on a machine that already has tools installed
 .\install.ps1 -SkipPackages
+
+# Skip Windows Terminal changes (e.g., if using WezTerm or Alacritty)
+.\install.ps1 -SkipTerminal
 
 # Symlink profiles so `git pull` updates live configs automatically
 .\install.ps1 -Symlink
@@ -60,6 +65,16 @@ Existing files at a destination are automatically backed up as `<filename>.bak.<
 
 ### Windows PowerShell 5.1 Profile
 Same core Vi editing, `MenuComplete`, history search, `Ctrl+L`, `fzf` (`Ctrl+T` / `Ctrl+R`), and helper functions, scoped for PS 5.1 (`PredictionSource = 'History'` if PSReadLine ≥ 2.2 is installed, without `CompletionPredictor` or `Alt+C`).
+
+### Windows Terminal (`windows-terminal.json`)
+`install.ps1` safely **merges** only the portable settings into the machine's existing Windows Terminal `settings.json` (creating a `settings.json.bak.<timestamp>` backup first), leaving all machine-specific profiles, other color schemes, and unrelated keybindings intact:
+- **`GitHub Dark Default`** color theme (`#000000` background, `#e6edf3` foreground)
+- `profiles.defaults`: `colorScheme = "GitHub Dark Default"` and `bellStyle = "none"`
+- Sets **PowerShell 7** (`pwsh.exe`) as the default profile and `startingDirectory = "%USERPROFILE%"` on existing PowerShell profiles
+- Portable top-level preferences (`theme = "dark"`, `copyOnSelect = false`, `copyFormatting = "none"`)
+- Five tab/clipboard/pane keybindings (see below)
+
+Pass `-SkipTerminal` to skip this merge. If `settings.json` contains non-strict JSON (such as comments), `install.ps1` warns and skips modifying it.
 
 ### CLI Tools & Modules (installed by `install.ps1`)
 - **via `winget`**: `Microsoft.PowerShell` (`pwsh`), `junegunn.fzf` (`fzf`), `sharkdp.fd` (`fd`), `BurntSushi.ripgrep.MSVC` (`rg`)
@@ -94,6 +109,14 @@ Same core Vi editing, `MenuComplete`, history search, `Ctrl+L`, `fzf` (`Ctrl+T` 
 | `0` / `$` | Start / end of line |
 | `dw` / `dd` / `ciw` / `u` | Delete word / line, change inner word, undo |
 
+### Windows Terminal
+| Key | Action |
+| --- | --- |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / Paste |
+| `Ctrl+Shift+T` | Open new tab |
+| `Ctrl+Shift+W` | Close active pane/tab |
+| `Alt+Shift+D` | Duplicate pane (auto split) |
+
 ## Helper Functions
 
 | Command | Behavior |
@@ -122,7 +145,7 @@ Same core Vi editing, `MenuComplete`, history search, `Ctrl+L`, `fzf` (`Ctrl+T` 
   ```powershell
   .\uninstall.ps1
   ```
-  Use `.\uninstall.ps1 -WhatIf` to preview first. `uninstall.ps1` removes only the two PowerShell profile files and leaves CLI tools, modules, and any `*.bak.*` backups untouched.
+  Use `.\uninstall.ps1 -WhatIf` to preview first. `uninstall.ps1` removes only the two PowerShell profile files and leaves CLI tools, modules, Windows Terminal settings, and any `*.bak.*` backups untouched. To revert Windows Terminal settings, restore the `settings.json.bak.<timestamp>` backup created by `install.ps1`.
 
 ## Terminal Compatibility
 

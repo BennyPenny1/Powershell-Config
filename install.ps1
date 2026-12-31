@@ -3,12 +3,15 @@
     Bootstraps PowerShell 7 and Windows PowerShell 5.1 profiles and their CLI dependencies.
 .PARAMETER SkipPackages
     Skip winget package installation, execution policy update, and PowerShell module installation.
+.PARAMETER SkipTerminal
+    Skip merging portable settings (theme, PowerShell 7 default, keybindings) into Windows Terminal settings.json.
 .PARAMETER Symlink
     Create symbolic links instead of copying files (requires Windows Developer Mode or an elevated prompt).
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [switch]$SkipPackages,
+    [switch]$SkipTerminal,
     [switch]$Symlink
 )
 
@@ -158,6 +161,131 @@ function Deploy-ConfigFile {
     }
 }
 
+function Set-JsonProperty {
+    param(
+        [Parameter(Mandatory)][psobject]$Object,
+        [Parameter(Mandatory)][string]$Name,
+        $Value
+    )
+
+    if ($Object.PSObject.Properties[$Name]) {
+        $Object.$Name = $Value
+    } else {
+        $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
+    }
+}
+
+function Merge-WindowsTerminalSettings {
+    param(
+        [Parameter(Mandatory)][string]$OverlayPath,
+        [string]$TargetPath
+    )
+
+    if (-not (Test-Path -LiteralPath $OverlayPath)) {
+        Write-Warning "Windows Terminal overlay file missing: $OverlayPath"
+        $skipped.Add('Windows Terminal settings.json (overlay missing)')
+        return
+    }
+
+    if (-not $TargetPath) {
+        $candidates = @(
+            (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'),
+            (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json')
+        )
+        $TargetPath = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    }
+
+    if (-not $TargetPath -or -not (Test-Path -LiteralPath $TargetPath)) {
+        Write-Warning "Windows Terminal settings.json not found; skipping terminal theme merge."
+        $skipped.Add('Windows Terminal settings.json (not installed)')
+        return
+    }
+
+    $overlay = Get-Content -LiteralPath $OverlayPath -Raw | ConvertFrom-Json
+
+    try {
+        $target = Get-Content -LiteralPath $TargetPath -Raw | ConvertFrom-Json
+    } catch {
+        Write-Warning "Could not parse '$TargetPath' as strict JSON (it may contain comments or trailing commas); skipping merge without modifying it."
+        $skipped.Add("$TargetPath (could not parse JSON)")
+        return
+    }
+
+    # Top-level portable settings
+    foreach ($prop in @('defaultProfile', 'theme', 'copyOnSelect', 'copyFormatting')) {
+        if ($overlay.PSObject.Properties[$prop]) {
+            Set-JsonProperty -Object $target -Name $prop -Value $overlay.$prop
+        }
+    }
+
+    # Ensure profiles and profiles.defaults exist
+    if (-not $target.PSObject.Properties['profiles'] -or $null -eq $target.profiles) {
+        Set-JsonProperty -Object $target -Name 'profiles' -Value ([PSCustomObject]@{})
+    }
+    if (-not $target.profiles.PSObject.Properties['defaults'] -or $null -eq $target.profiles.defaults) {
+        Set-JsonProperty -Object $target.profiles -Name 'defaults' -Value ([PSCustomObject]@{})
+    }
+
+    foreach ($p in $overlay.profileDefaults.PSObject.Properties) {
+        Set-JsonProperty -Object $target.profiles.defaults -Name $p.Name -Value $p.Value
+    }
+
+    # Set startingDirectory on existing PowerShell profiles without touching other profiles
+    if ($target.profiles.PSObject.Properties['list'] -and $null -ne $target.profiles.list) {
+        $psGuids = @($overlay.powershellProfileGuids | ForEach-Object { $_.ToLowerInvariant() })
+        foreach ($profile in @($target.profiles.list)) {
+            if ($profile.PSObject.Properties['guid'] -and $null -ne $profile.guid) {
+                if ($psGuids -contains $profile.guid.ToString().ToLowerInvariant()) {
+                    Set-JsonProperty -Object $profile -Name 'startingDirectory' -Value $overlay.startingDirectory
+                }
+            }
+        }
+    }
+
+    # Upsert color scheme by name (preserving all other schemes)
+    $schemeList = [System.Collections.Generic.List[object]]::new()
+    if ($target.PSObject.Properties['schemes'] -and $null -ne $target.schemes) {
+        foreach ($existingScheme in @($target.schemes)) {
+            $existingName = if ($existingScheme.PSObject.Properties['name']) { [string]$existingScheme.name } else { '' }
+            if ($existingName -ne [string]$overlay.scheme.name) {
+                $schemeList.Add($existingScheme)
+            }
+        }
+    }
+    $schemeList.Add($overlay.scheme)
+    Set-JsonProperty -Object $target -Name 'schemes' -Value @($schemeList.ToArray())
+
+    # Upsert keybindings by id or keys (preserving all other bindings)
+    $overlayIds = @($overlay.keybindings | ForEach-Object { [string]$_.id })
+    $overlayKeys = @($overlay.keybindings | ForEach-Object { ([string]$_.keys).ToLowerInvariant() })
+    $kbList = [System.Collections.Generic.List[object]]::new()
+    if ($target.PSObject.Properties['keybindings'] -and $null -ne $target.keybindings) {
+        foreach ($existingKb in @($target.keybindings)) {
+            $kbId = if ($existingKb.PSObject.Properties['id']) { [string]$existingKb.id } else { '' }
+            $kbKeys = if ($existingKb.PSObject.Properties['keys']) { ([string]$existingKb.keys).ToLowerInvariant() } else { '' }
+            if (($overlayIds -notcontains $kbId) -and ($overlayKeys -notcontains $kbKeys)) {
+                $kbList.Add($existingKb)
+            }
+        }
+    }
+    foreach ($newKb in @($overlay.keybindings)) {
+        $kbList.Add($newKb)
+    }
+    Set-JsonProperty -Object $target -Name 'keybindings' -Value @($kbList.ToArray())
+
+    $mergedJson = $target | ConvertTo-Json -Depth 10
+    $backupPath = "$TargetPath.bak.$timestamp"
+
+    if ($PSCmdlet.ShouldProcess($TargetPath, "Back up to $backupPath and merge portable Windows Terminal settings")) {
+        Copy-Item -LiteralPath $TargetPath -Destination $backupPath -Force
+        Write-Host "[backup] $TargetPath -> $backupPath" -ForegroundColor Yellow
+        $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+        [System.IO.File]::WriteAllText($TargetPath, $mergedJson, $utf8NoBom)
+        Write-Host "[merge] $OverlayPath -> $TargetPath" -ForegroundColor Green
+        $deployed.Add("$TargetPath (merged portable settings)")
+    }
+}
+
 # 1. CLI packages, execution policy, and PowerShell modules
 if (-not $SkipPackages) {
     Write-Host "`n=== Packages & Execution Policy ===" -ForegroundColor White
@@ -189,6 +317,16 @@ Deploy-ConfigFile -Source $ps7Src -Destination $ps7Dst -UseSymlink:$Symlink
 $ps5Src = Join-Path $repoRoot 'WindowsPowerShell_profile.ps1'
 $ps5Dst = Join-Path $HOME 'Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1'
 Deploy-ConfigFile -Source $ps5Src -Destination $ps5Dst -UseSymlink:$Symlink
+
+# 3. Merge portable Windows Terminal settings (theme, PowerShell 7 default, keybindings)
+if (-not $SkipTerminal) {
+    Write-Host "`n=== Windows Terminal ===" -ForegroundColor White
+    $wtOverlay = Join-Path $repoRoot 'windows-terminal.json'
+    Merge-WindowsTerminalSettings -OverlayPath $wtOverlay
+} else {
+    Write-Host "`n[skip] Windows Terminal settings merge (-SkipTerminal)" -ForegroundColor DarkGray
+    $skipped.Add('Windows Terminal settings.json (-SkipTerminal)')
+}
 
 # Summary
 Write-Host "`n=== Summary ===" -ForegroundColor White
