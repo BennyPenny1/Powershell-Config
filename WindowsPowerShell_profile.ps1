@@ -19,13 +19,29 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
         HistoryNoDuplicates = $true
     }
 
-    if ((Get-Module PSReadLine).Version -ge [version]'2.2.0' -and -not [Console]::IsOutputRedirected) {
-        $psrlOpts.ViModeIndicator     = 'Cursor'
+    # Predictive IntelliSense & VT cursor shapes (PSReadLine >= 2.2, interactive terminals only)
+    $useVtCursor = (Get-Module PSReadLine).Version -ge [version]'2.2.0' -and -not [Console]::IsOutputRedirected
+    if ($useVtCursor) {
         $psrlOpts.PredictionSource    = 'History'
         $psrlOpts.PredictionViewStyle = 'InlineView'
+        $psrlOpts.ViModeIndicator     = 'Script'
+        $psrlOpts.ViModeChangeHandler = {
+            if ($args[0] -eq 'Command') {
+                # Steady block cursor in Vi Normal mode
+                [Console]::Write("$([char]27)[2 q")
+            } else {
+                # Blinking vertical bar cursor in Vi Insert mode
+                [Console]::Write("$([char]27)[5 q")
+            }
+        }
     }
 
     Set-PSReadLineOption @psrlOpts
+
+    if ($useVtCursor) {
+        # Start prompt with blinking vertical bar cursor (Insert mode)
+        [Console]::Write("$([char]27)[5 q")
+    }
 
     Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
     Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward

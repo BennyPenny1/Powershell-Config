@@ -55,7 +55,7 @@ Existing files at a destination are automatically backed up as `<filename>.bak.<
 
 ### PowerShell 7 (`pwsh`) Profile
 - Defaults the starting directory to `~` when launched in `System32` / `SysWOW64` / `WindowsPowerShell\v1.0`.
-- **Vi modal editing** on the command prompt (`EditMode = 'Vi'`, `ViModeIndicator = 'Cursor'`).
+- **Vi modal editing** on the command prompt (`EditMode = 'Vi'`, `ViModeIndicator = 'Script'` — blinking vertical bar `|` in Insert mode, steady block `█` in Normal mode).
 - **Predictive IntelliSense** using `HistoryAndPlugin` with `CompletionPredictor` (`InlineView`; press `F2` to toggle `ListView`).
 - **Interactive Tab menu completion** (`MenuComplete`) like zsh / JetBrains terminals.
 - **Prefix-filtered history search** with `Up`/`Down` and `Ctrl+P`/`Ctrl+N`.
